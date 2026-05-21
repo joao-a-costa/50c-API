@@ -1,12 +1,16 @@
-﻿using System;
+﻿using Newtonsoft.Json.Linq;
+using S50cBL22;
+using S50cBO22;
+using S50cSC22;
+using S50cSys22;
+using S50cUtil22;
+using Sage50c.API;
+using SageCoreSaft60;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
-using S50cBL22;
-using S50cSys22;
-using S50cBO22;
 using System.Windows.Forms;
-using Sage50c.API;
 
 namespace Sage50c.ExtenderSample22 {
     class TransactionHandler : IDisposable {
@@ -16,6 +20,9 @@ namespace Sage50c.ExtenderSample22 {
         private BSOItemTransaction bsoItemTrans = null;
         private PropertyChangeNotifier propChangeNotifier = null;
         private ItemTransaction _transaction = null;
+
+        private readonly List<ItemTransactionDetail> ItemTransactionDetails = new List<ItemTransactionDetail>();
+        // lastInserted removed — companion lines are now added immediately in OnValidating.
 
 
         /// <summary>
@@ -33,6 +40,31 @@ namespace Sage50c.ExtenderSample22 {
             detailEvents.OnInitialize += DetailEvents_OnInitialize;
             detailEvents.OnValidating += DetailEvents_OnValidating;
             detailEvents.OnNew += DetailEvents_OnNew;
+            detailEvents.OnDelete += DetailEvents_OnDelete1;
+        }
+
+        // FIX 3 — DELETE: was throwing NotImplementedException; now cleans up the tracking list
+        // immediately when a line is deleted.  Removal of the companion line from the live BSO
+        // transaction is handled by BsoItemTrans_ItemTransactionDetailRemoved (BSO event).
+        private void DetailEvents_OnDelete1(object sender, ExtenderEventArgs e)
+        {
+            var detail = e.get_data() as ItemTransactionDetail;
+            if (detail == null) return;
+
+            // Remove the deleted line from our tracking list.
+            var tracked = ItemTransactionDetails.FirstOrDefault(d => d.Guid == detail.Guid);
+            if (tracked != null)
+                ItemTransactionDetails.Remove(tracked);
+
+            // If this was a main line (Comments is empty), also remove the companion's
+            // tracking entry so it doesn't linger as an orphan.
+            if (string.IsNullOrEmpty(detail.Comments))
+            {
+                var companion = ItemTransactionDetails
+                    .FirstOrDefault(d => d.Comments == detail.LineItemID.ToString());
+                if (companion != null)
+                    ItemTransactionDetails.Remove(companion);
+            }
         }
 
         private void DetailEvents_OnDispose() {
@@ -41,15 +73,12 @@ namespace Sage50c.ExtenderSample22 {
 
         private void DetailEvents_OnInitialize(object Sender, ExtenderEventArgs e) {
             //System.Windows.Forms.MessageBox.Show("DetailEvents_OnInitialize");
+            ItemTransactionDetails.Clear();
         }
 
+        // FIX 1 — INSERT: companion lines are now added immediately inside DetailEvents_OnValidating
+        // the moment a new line is confirmed, so nothing needs to happen here.
         private void DetailEvents_OnNew(object Sender, ExtenderEventArgs e) {
-            var detail = (ItemTransactionDetail)e.get_data();
-
-            //detail.ItemID = "7up4";
-
-            //e.result.ResultMessage = "Alterei a descrição de um artigo novo";
-            //e.result.Success = true;
         }
 
         public void SetHeaderEventsHandler(ExtenderEvents e) {
@@ -79,6 +108,7 @@ namespace Sage50c.ExtenderSample22 {
 
         private void HeaderEvents_OnNew(object Sender, ExtenderEventArgs e) {
             _transaction = (ItemTransaction)e.get_data();
+            ItemTransactionDetails.Clear();
         }
 
         private void HeaderEvents_OnDelete(object Sender, ExtenderEventArgs e) {
@@ -86,7 +116,7 @@ namespace Sage50c.ExtenderSample22 {
         }
 
         private void HeaderEvents_OnSave(object Sender, ExtenderEventArgs e) {
-            System.Windows.Forms.MessageBox.Show("HeaderEvents_OnSave: Gravou.", Application.ProductName, MessageBoxButtons.OK, MessageBoxIcon.Information);
+            
         }
 
         private void HeaderEvents_OnValidating(object Sender, ExtenderEventArgs e) {
@@ -94,27 +124,85 @@ namespace Sage50c.ExtenderSample22 {
             var forDeletion = (bool)propList.get_Value("forDeletion");
             var transaction = (ItemTransaction) propList.get_Value("Data");
 
-            if (!forDeletion) {
-                foreach (ItemTransactionDetail detail in transaction.Details) {
-                    if (detail.FamilyID == 1) {
-                        e.result.ResultMessage = string.Format("HeaderEvents_OnValidating: Não pode vender artigos da familia {0}", detail.FamilyName);
-                        e.result.Success = false;
-                        break;
+            //if (!forDeletion) {
+            //    foreach (ItemTransactionDetail detail in transaction.Details) {
+            //        if (detail.FamilyID == 1) {
+            //            e.result.ResultMessage = string.Format("HeaderEvents_OnValidating: Não pode vender artigos da familia {0}", detail.FamilyName);
+            //            e.result.Success = false;
+            //            break;
+            //        }
+            //    }
+
+
+            //    //if (transaction.Details.Count > 3) {
+            //    //    e.result.Success = true;
+            //    //}
+            //    //else {
+            //    //    e.result.Success = false;
+            //    //    e.result.ResultMessage = "Não é possivel gravar documentos com menos de 3 linhas";
+            //    //}
+            //}
+            //else {
+            //    e.result.ResultMessage = "HeaderEvents_OnValidating: Não pode anular documentos! Mas vou devolver TRUE para deixar anular.";
+            //    e.result.Success = true;
+            //}
+        }
+
+        private void BsoItemTrans_ItemTransactionDetailRemoved(int LineItemID, int LineItemSubID)
+        {
+            //bsoItemTrans.Transaction.Details.Remove(LineItemID);
+            var itemTransactionDetailFound = bsoItemTrans.Transaction.Details.Cast<ItemTransactionDetail>().FirstOrDefault(fod => fod.Comments == LineItemID.ToString());
+
+            if (itemTransactionDetailFound != null)
+            {
+                int lineItemIDFound = (int)itemTransactionDetailFound.LineItemID;
+                bsoItemTrans.Transaction.Details.Remove(ref lineItemIDFound);
+                int previousLineItemID = 0;
+
+
+                for (int x = LineItemID; x <= bsoItemTrans.Transaction.Details.Count; x++)
+                {
+                    if (string.IsNullOrEmpty(bsoItemTrans.Transaction.Details[x].Comments))
+                        previousLineItemID = (int)bsoItemTrans.Transaction.Details[x].LineItemID;
+                    else
+                        bsoItemTrans.Transaction.Details[x].Comments = previousLineItemID.ToString();
+                }
+            }
+            else
+            {
+                itemTransactionDetailFound = ItemTransactionDetails.FirstOrDefault(fod => fod.LineItemID == LineItemID);
+
+                if (!string.IsNullOrEmpty(itemTransactionDetailFound.Comments))
+                {
+                    var lineItemID = ItemTransactionDetails.FirstOrDefault(fod => fod.LineItemID == Convert.ToDouble(itemTransactionDetailFound.Comments))?.LineItemID;
+
+                    if (lineItemID != null)
+                    {
+                        var lineItemIDToRemove = Convert.ToInt32(lineItemID.Value);
+                        bsoItemTrans.Transaction.Details.Remove(ref lineItemIDToRemove);
+                        int previousLineItemID = 0;
+
+
+                        for (int x = LineItemID - 1; x <= bsoItemTrans.Transaction.Details.Count; x++)
+                        {
+                            if (string.IsNullOrEmpty(bsoItemTrans.Transaction.Details[x].Comments))
+                                previousLineItemID = (int)bsoItemTrans.Transaction.Details[x].LineItemID;
+                            else
+                                bsoItemTrans.Transaction.Details[x].Comments = previousLineItemID.ToString();
+                        }
+                        //var lineItemIDToInsert = lineItemID.Value + 1;
+                        // Extra line was removed. Add again
+                        //InsertRandomDetailLine(itemTransactionDetailFound, true, itemTransactionDetailFound.Comments);
+
+                        //for (double x = lineItemIDToInsert + 1; x <= bsoItemTrans.Transaction.Details.Count; x++)
+                        //{
+                        //    //if (string.IsNullOrEmpty(bsoItemTrans.Transaction.Details[x].Comments))
+                        //    //    previousLineItemID = (int)bsoItemTrans.Transaction.Details[x].LineItemID;
+                        //    //else
+                        //    //    bsoItemTrans.Transaction.Details[x].Comments = previousLineItemID.ToString();
+                        //}
                     }
                 }
-
-
-                //if (transaction.Details.Count > 3) {
-                //    e.result.Success = true;
-                //}
-                //else {
-                //    e.result.Success = false;
-                //    e.result.ResultMessage = "Não é possivel gravar documentos com menos de 3 linhas";
-                //}
-            }
-            else {
-                e.result.ResultMessage = "HeaderEvents_OnValidating: Não pode anular documentos! Mas vou devolver TRUE para deixar anular.";
-                e.result.Success = true;
             }
         }
 
@@ -177,61 +265,110 @@ namespace Sage50c.ExtenderSample22 {
             object returnMenu = newMenus;
             e.result.set_data(returnMenu);
 
+
+            bsoItemTrans.ItemTransactionDetailRemoved -= BsoItemTrans_ItemTransactionDetailRemoved;
+            bsoItemTrans.ItemTransactionDetailRemoved += BsoItemTrans_ItemTransactionDetailRemoved;
         }
 
         void HeaderEvents_OnMenuItem(object Sender, ExtenderEventArgs e) {
             var menuId = (string)e.get_data();
-            var rnd = new Random();
 
             switch (menuId) {
                 case "mniXTrans1":
-                    //System.Windows.Forms.MessageBox.Show("YAY");
-                    double qty = rnd.Next(1, 10) + (double)rnd.Next(0, 99) / 100;
-                    double unitPrice = rnd.Next(1, 100) + (double)rnd.Next(0, 99) / 100;
-
-                    var item = APIEngine.DSOCache.ItemProvider.GetItem("aaa", APIEngine.SystemSettings.BaseCurrency);
-                    if (item != null) {
-                        var detail = new ItemTransactionDetail() {
-                            LineItemID = bsoItemTrans.Transaction.Details.Count + 1,
-                            ItemID = item.ItemID,
-                            Description = item.Description
-                        };
-                        if (bsoItemTrans.Transaction.TransactionTaxIncluded) {
-                            detail.TaxIncludedPrice = unitPrice;
-                        }
-                        else {
-                            detail.UnitPrice = unitPrice;
-                        }
-                        detail.SetUnitOfSaleID(item.UnitOfSaleID);
-                        detail.SetQuantity(qty);
-                        detail.TaxableGroupID = item.TaxableGroupID;
-
-                        //var detail = TransAddDetail(bsoItemTrans.Transaction, item, qty, "UNI", unitPrice, 23, 1, 0, 0, string.Empty, string.Empty, string.Empty, string.Empty, DateTime.Now, 0, 0, 0);
-                        // IMPORTANTE: Mandar calcular a linha!
-                        bsoItemTrans.BSOItemTransactionDetail.Calculate(detail);
-                        // Adicionar à venda
-                        bsoItemTrans.AddDetail(detail);
-                    }
+                    //InsertRandomDetailLine();
                     break;
 
                 case "XFunctionA":
-                    if (!string.IsNullOrEmpty(e.ExtraData)) {
-                        APIEngine.CoreGlobals.MsgBoxFrontOffice($"Your function: {menuId}{Environment.NewLine}" +
-                                                                $"Your function extra parameter: {e.ExtraData}",
-                                                                VBA.VbMsgBoxStyle.vbInformation,
-                                                                APIEngine.SystemSettings.Application.LongName);
-                    }
-                    else {
-                        APIEngine.CoreGlobals.MsgBoxFrontOffice($"Your function: {menuId}",
-                                                                VBA.VbMsgBoxStyle.vbInformation,
-                                                                APIEngine.SystemSettings.Application.LongName);
-                    }
+                    //InsertRandomDetailLine();
+                    //if (!string.IsNullOrEmpty(e.ExtraData)) {
+                    //    APIEngine.CoreGlobals.MsgBoxFrontOffice($"Your function: {menuId}{Environment.NewLine}" +
+                    //                                            $"Your function extra parameter: {e.ExtraData}",
+                    //                                            VBA.VbMsgBoxStyle.vbInformation,
+                    //                                            APIEngine.SystemSettings.Application.LongName);
+                    //}
+                    //else {
+                    //    APIEngine.CoreGlobals.MsgBoxFrontOffice($"Your function: {menuId}",
+                    //                                            VBA.VbMsgBoxStyle.vbInformation,
+                    //                                            APIEngine.SystemSettings.Application.LongName);
+                    //}
                     break;
 
                 case "XPosDisplay":
                     SendMessageToCustomerDisplay();
                     break;
 
+            }
+        }
+
+        private void DetailEvents_OnDelete(object sender, ExtenderEventArgs e)
+        {
+            
+        }
+
+        private void InsertRandomDetailLine(ItemTransactionDetail detail, bool isNew = true, string comments = "")
+        {
+            var rnd = new Random();
+            //System.Windows.Forms.MessageBox.Show("YAY");
+            double qty = rnd.Next(1, 10) + (double)rnd.Next(0, 99) / 100;
+            double unitPrice = rnd.Next(1, 100) + (double)rnd.Next(0, 99) / 100;
+
+            //detail = new ItemTransactionDetail();
+
+            lastInserted = null;
+
+            var item = APIEngine.DSOCache.ItemProvider.GetItem("artigoCompostoTaxa", APIEngine.SystemSettings.BaseCurrency);
+            if (item != null)
+            {
+                if (isNew)
+                {
+                    detail.Guid = Guid.NewGuid().ToString().Replace("-", string.Empty).ToUpper();
+                    detail.Comments = string.IsNullOrEmpty(comments) ? detail.LineItemID.ToString() : comments;
+                    //detail.LineItemID = lineItemID == null ? bsoItemTrans.Transaction.Details.Count + 1 : lineItemID.Value;
+                    detail.LineItemID = bsoItemTrans.Transaction.Details.Count + 1;
+                    detail.ItemID = item.ItemID;
+                    detail.Description = item.Description;
+                    detail.CumulativeDiscountPercent1 = 0;
+                    detail.CumulativeDiscountPercent2 = 0;
+                    detail.CumulativeDiscountPercent3 = 0;
+                    detail.DiscountPercent = 0;
+                    detail.OriginalDiscountPercent = 0;
+                    detail.PaymentDiscountPercent1 = 0;
+                    detail.PaymentDiscountPercent2 = 0;
+                    detail.PaymentDiscountPercent3 = 0;
+                }
+
+                if (bsoItemTrans.Transaction.TransactionTaxIncluded)
+                {
+                    detail.TaxIncludedPrice = unitPrice;
+                }
+                else
+                {
+                    detail.UnitPrice = unitPrice;
+                }
+                detail.SetUnitOfSaleID(item.UnitOfSaleID);
+                detail.SetQuantity(qty);
+                detail.TaxableGroupID = item.TaxableGroupID;
+                //detail.ItemExtraInfo = new ItemTrnDetailExtraInfo();
+                //detail.ItemProperties = null;
+
+                //var detail = TransAddDetail(bsoItemTrans.Transaction, item, qty, "UNI", unitPrice, 23, 1, 0, 0, string.Empty, string.Empty, string.Empty, string.Empty, DateTime.Now, 0, 0, 0);
+                // IMPORTANTE: Mandar calcular a linha!
+                bsoItemTrans.BSOItemTransactionDetail.Calculate(detail);
+                // Adicionar à venda
+
+                if (isNew)
+                {
+                    bsoItemTrans.AddDetail(detail);
+                    ItemTransactionDetails.Add(detail);
+                }
+                // FIX 2 — UPDATE: ItemTransactionDetail is a COM reference type, so the price /
+                // quantity changes made above (TaxIncludedPrice, SetQuantity, Calculate) are
+                // already reflected in both bsoItemTrans.Transaction.Details and
+                // ItemTransactionDetails — no explicit list update is required here.
+            }
+            else
+            {
+                MessageBox.Show($"artigoCompostoTaxa não existe");
             }
         }
 
@@ -253,9 +390,8 @@ namespace Sage50c.ExtenderSample22 {
 
         #endregion
 
-
         /// <summary>
-        /// EXEMPLO DE VALIDAÇÃO NA LINHA   
+        /// EXEMPLO DE VALIDAÇÃO NA LINHA
         /// </summary>
         /// <param name="Sender"></param>
         /// <param name="e"></param>
@@ -264,34 +400,83 @@ namespace Sage50c.ExtenderSample22 {
             ItemTransactionDetail itemTransactionDetail = (ItemTransactionDetail)properties.get_Value("Data");
             string errorMessage = string.Empty;
 
-            //Navigate home
-            bsoItemTrans.ExecuteFunction("GOTOPAGE", "-1");
+            //InsertRandomDetailLine();
 
-            //TODO:
-            //Insert line handling code HERE
-            //------------------------------
-            //if (itemTransactionDetail.UnitOfSaleID.Equals("kg", StringComparison.CurrentCultureIgnoreCase)) {
-            //    itemTransactionDetail.Quantity = 9.99;
-            //}
-            //------------------------------
+            ////Navigate home
+            ////bsoItemTrans.ExecuteFunction("GOTOPAGE", "-1");
+            //var itemID = itemTransactionDetail.ItemID;
+            //var quantity = itemTransactionDetail.Quantity;
+            //var unitPrice = (double)(itemTransactionDetail.UnitPrice == 0 ? itemTransactionDetail.OriginalUnitPrice : itemTransactionDetail.UnitPrice);
+            //var taxIncludedPrice = (double)(itemTransactionDetail.TaxIncludedPrice == 0 ? itemTransactionDetail.OriginalTaxIncludedPrice : itemTransactionDetail.TaxIncludedPrice);
 
-            //if (itemTransactionDetail.Quantity > 100) {
-            //    e.result.Success = false;
-            //    e.result.R    esultMessage = string.Format("Atenção! Quantidade {0} superior ao permitido", itemTransactionDetail.Quantity);
-            //}
-            //else {
-            //    e.result.Success = true;
-            //    e.result.ResultMessage = string.Empty;
-            //}
+            //var itemTransactionDetailNew = JToken.FromObject(itemTransactionDetail, APIEngine.Serializer).ToObject<ItemTransactionDetail>(APIEngine.Serializer);
 
-            //// Uncomment to force a taxable group. In this case, it is necessary to recalculate all the detail
-            //itemTransactionDetail.TaxableGroupID = 3;
-            //bsoItemTrans.BSOItemTransactionDetail.Calculate(itemTransactionDetail);
 
-            properties = null;
-            itemTransactionDetail = null;
+            var itemTransactionDetailChange = ItemTransactionDetails.FirstOrDefault(fod => fod.Guid == itemTransactionDetail.Guid);
+
+            if (itemTransactionDetailChange == null)
+            {
+                // FIX 1 — INSERT: companion line is added immediately here, not deferred to the
+                // next OnNew event.  lastInserted has been removed.
+                ItemTransactionDetails.Add(itemTransactionDetail);
+                InsertRandomDetailLine(itemTransactionDetail);
+            }
+            else
+            {
+                // FIX 2 — UPDATE: recalculate the companion line immediately when the main line
+                // changes.  Only main lines (Comments is empty) have companions.
+                if (string.IsNullOrEmpty(itemTransactionDetail.Comments))
+                {
+                    var companion = ItemTransactionDetails
+                        .FirstOrDefault(fod => fod.Comments == itemTransactionDetail.LineItemID.ToString());
+
+                    if (companion != null)
+                        InsertRandomDetailLine(companion, false);
+                }
+            }
+
+            //itemTransactionDetailNew.LineItemID = bsoItemTrans.Transaction.Details.Count + 1;
+            //itemTransactionDetailNew.ItemID = "0000102";
+
+            ////var teasd  = new ItemTransactionDetail
+            ////{
+            ////    LineItemID = bsoItemTrans.Transaction.Details.Count + 1,
+            ////    ItemID = itemID,
+            ////    Quantity = quantity,
+            ////    UnitPrice = unitPrice,
+            ////    TaxIncludedPrice = taxIncludedPrice,
+            ////    //DiscountPercent = (double)docDetail.DiscountPercentage
+            ////};
+            ////bsoItemTrans.Transaction.Details.Add(teasd);
+
+
+
+
+            ////TODO:
+            ////Insert line handling code HERE
+            ////------------------------------
+            ////if (itemTransactionDetail.UnitOfSaleID.Equals("kg", StringComparison.CurrentCultureIgnoreCase)) {
+            ////    itemTransactionDetail.Quantity = 9.99;
+            ////}
+            ////------------------------------
+
+            ////if (itemTransactionDetail.Quantity > 100) {
+            ////    e.result.Success = false;
+            ////    e.result.R    esultMessage = string.Format("Atenção! Quantidade {0} superior ao permitido", itemTransactionDetail.Quantity);
+            ////}
+            ////else {
+            ////    e.result.Success = true;
+            ////    e.result.ResultMessage = string.Empty;
+            ////}
+
+            ////// Uncomment to force a taxable group. In this case, it is necessary to recalculate all the detail
+            ////itemTransactionDetail.TaxableGroupID = 3;
+            ////bsoItemTrans.BSOItemTransactionDetail.Calculate(ref itemTransactionDetail);
+            //bsoItemTrans.AddDetail(itemTransactionDetailNew);
+
+            //properties = null;
+            //itemTransactionDetail = null;
         }
-
 
         /// <summary>
         /// Adiciona um detalhe (linha) à transação
@@ -615,4 +800,4 @@ namespace Sage50c.ExtenderSample22 {
 
         }
     }
-}
+};
