@@ -30,7 +30,7 @@ namespace Sage50c.API.PromotionPrice {
                 var sysManager = new S50cSys22.SystemManager();
                 if( sysManager.Initialize() ) {
                     var user = sysManager.Users.OfType<S50cSys22.SystemUser>()
-                                               .FirstOrDefault(u => u.Id.Equals(txtUser.Text, StringComparison.CurrentCultureIgnoreCase));
+                                               .FirstOrDefault(u => u.ID.Equals(txtUser.Text, StringComparison.CurrentCultureIgnoreCase));
                     validUser = (user != null);
                     if( user != null) {
                         validPasswd = user.CheckPassword(txtPassword.Text);
