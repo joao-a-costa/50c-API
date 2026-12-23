@@ -105,6 +105,14 @@ jobs:
           nuget restore ./Sage50c.Extensibility.Sample/Sage50c.Extensibility.Sample.sln -verbosity detailed
           nuget restore ./Sage50c.API.Sample/Sage50c.API.Sample.sln -verbosity detailed
                    
+    # The projects reference the DLLs of an installed Sage 50c, which the runner doesn't have
+    - name: Provide Sage 50c assemblies
+      run: |
+          $sage = 'C:\Program Files (x86)\Common Files\sage\2070\50c2022'
+          New-Item -ItemType Directory -Force "$sage\Interops", "$sage\Extra Online" | Out-Null
+          Copy-Item ./Interops/*.dll "$sage\Interops" -ErrorAction Stop
+          Copy-Item ./dependencies/*.dll "$sage\Extra Online" -ErrorAction Stop
+
     - name: Build solutions
       run: |
           msbuild ./Sage50c.Extensibility.Sample/Sage50c.Extensibility.Sample.sln /p:configuration=Release /p:Platform="Any CPU"
