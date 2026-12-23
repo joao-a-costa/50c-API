@@ -96,6 +96,7 @@ namespace Sage50c.API.Sample {
             this.pictureBox1 = new System.Windows.Forms.PictureBox();
             this.tabBuySaleTransaction = new System.Windows.Forms.TabPage();
             this.CbRequestTransactionAtDocCode = new System.Windows.Forms.CheckBox();
+            this.btnTest = new System.Windows.Forms.Button();
             this.label49 = new System.Windows.Forms.Label();
             this.label51 = new System.Windows.Forms.Label();
             this.txtQrCode = new System.Windows.Forms.TextBox();
@@ -260,6 +261,7 @@ namespace Sage50c.API.Sample {
             this.Label6 = new System.Windows.Forms.Label();
             this.Label4 = new System.Windows.Forms.Label();
             this.tabItem = new System.Windows.Forms.TabPage();
+            this.btnRecalculate = new System.Windows.Forms.Button();
             this.gbSize = new System.Windows.Forms.GroupBox();
             this.dgvSize = new System.Windows.Forms.DataGridView();
             this.btnAddSize = new System.Windows.Forms.Button();
@@ -1262,6 +1264,7 @@ namespace Sage50c.API.Sample {
             // 
             this.tabBuySaleTransaction.BackColor = System.Drawing.Color.White;
             this.tabBuySaleTransaction.Controls.Add(this.CbRequestTransactionAtDocCode);
+            this.tabBuySaleTransaction.Controls.Add(this.btnTest);
             this.tabBuySaleTransaction.Controls.Add(this.label49);
             this.tabBuySaleTransaction.Controls.Add(this.label51);
             this.tabBuySaleTransaction.Controls.Add(this.txtQrCode);
@@ -1340,6 +1343,16 @@ namespace Sage50c.API.Sample {
             this.CbRequestTransactionAtDocCode.TabIndex = 416;
             this.CbRequestTransactionAtDocCode.Text = "Show RequestTransactionAtDocCode";
             this.CbRequestTransactionAtDocCode.UseVisualStyleBackColor = true;
+            // 
+            // btnTest
+            // 
+            this.btnTest.Location = new System.Drawing.Point(876, 441);
+            this.btnTest.Name = "btnTest";
+            this.btnTest.Size = new System.Drawing.Size(62, 29);
+            this.btnTest.TabIndex = 417;
+            this.btnTest.Text = "TPA";
+            this.btnTest.UseVisualStyleBackColor = true;
+            this.btnTest.Click += new System.EventHandler(this.BtnTest_Click);
             // 
             // label49
             // 
@@ -3442,6 +3455,7 @@ namespace Sage50c.API.Sample {
             // tabItem
             // 
             this.tabItem.BackColor = System.Drawing.Color.Transparent;
+            this.tabItem.Controls.Add(this.btnRecalculate);
             this.tabItem.Controls.Add(this.gbSize);
             this.tabItem.Controls.Add(this.gbColor);
             this.tabItem.Controls.Add(this.btnItemBrow);
@@ -3461,6 +3475,16 @@ namespace Sage50c.API.Sample {
             this.tabItem.Size = new System.Drawing.Size(943, 481);
             this.tabItem.TabIndex = 0;
             this.tabItem.Text = "Artigo";
+            // 
+            // btnRecalculate
+            // 
+            this.btnRecalculate.Location = new System.Drawing.Point(368, 251);
+            this.btnRecalculate.Name = "btnRecalculate";
+            this.btnRecalculate.Size = new System.Drawing.Size(78, 29);
+            this.btnRecalculate.TabIndex = 33;
+            this.btnRecalculate.Text = "Recalcular";
+            this.btnRecalculate.UseVisualStyleBackColor = true;
+            this.btnRecalculate.Click += new System.EventHandler(this.btnRecalculate_Click);
             // 
             // gbSize
             // 
@@ -4389,6 +4413,8 @@ namespace Sage50c.API.Sample {
         private DataManagerUC dataManagerUC1;
         private CheckBox CbRequestTransactionAtDocCode;
         private RadioButton RbPrintReceipt;
+        private Button btnRecalculate;
+        private Button btnTest;
     }
 }
 

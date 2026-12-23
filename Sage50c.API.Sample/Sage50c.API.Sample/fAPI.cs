@@ -136,8 +136,9 @@ namespace Sage50c.API.Sample {
             bsoStockTransaction = new BSOStockTransaction();
             bsoStockTransaction.UserPermissions = systemSettings.User;
             //
-            // Inicilizar o motor dos recibos e pagamentos
+            // Inicializar o motor dos recibos e pagamentos
             accountTransManager = new AccountTransactionManager();
+            //
 
             // Initialize controllers
             _itemController = new ItemController();
@@ -1490,6 +1491,8 @@ namespace Sage50c.API.Sample {
             }
 
             _itemTransactionController.SetPaymentDiscountPercent(txtTransGlobalDiscount.Text.ToDouble());
+            //When calculating document do not reload database retention fees
+            //_itemTransactionController.ReloadRetentionTax (false);
             _itemTransactionController.Calculate();
 
             var series = systemSettings.DocumentSeries[_itemTransactionController.Transaction.TransSerial];
@@ -3027,5 +3030,36 @@ namespace Sage50c.API.Sample {
                 APIEngine.CoreGlobals.MsgBoxFrontOffice(ex.Message, VBA.VbMsgBoxStyle.vbExclamation, Application.ProductName);
             }
         }
+
+        private void btnRecalculate_Click(object sender, EventArgs e) {
+            DSORecalculate oDSORecalculate = new DSORecalculate();
+
+            try {
+
+                if (oDSORecalculate.RecalculateItem(txtItemID.Text)) {
+                    APIEngine.CoreGlobals.MsgBoxFrontOffice("Artigo recalculado com sucesso.", VBA.VbMsgBoxStyle.vbInformation, Application.ProductName);
+                }
+            }
+            catch (Exception ex) {
+                APIEngine.CoreGlobals.MsgBoxFrontOffice(ex.Message, VBA.VbMsgBoxStyle.vbExclamation, Application.ProductName);
+            }
+        }
+
+        private void BtnTest_Click(object sender, EventArgs e) {
+            /// Motor de pagamentos Multibanco (PinpadEthernet)
+            /// </summary>
+            EMVTransactionController emvTransactionController = new EMVTransactionController();
+            try {
+                btnTest.Enabled = false;
+                double payValue = txtTransDocNumber.Text.ToDouble();
+                string refundDocId = txtTransPartyId.Text;
+                emvTransactionController.HandleEMV(txtTransSerial.Text, txtTransDoc.Text, payValue, refundDocId);
+                btnTest.Enabled = true;
+                }
+            catch (Exception ex) {
+                APIEngine.CoreGlobals.MsgBoxFrontOffice(ex.Message, VBA.VbMsgBoxStyle.vbExclamation, Application.ProductName);
+            }
+        }
     }
 }
+

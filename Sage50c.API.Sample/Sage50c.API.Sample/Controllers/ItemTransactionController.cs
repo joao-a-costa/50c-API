@@ -1,16 +1,13 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Data.SqlClient;
-using System.Linq;
+﻿using S50cBL22;
+using S50cBO22;
+using S50cSys22;
+using System;
 using System.Text;
 using System.Windows.Forms;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
-using S50cBL22;
-using S50cBO22;
 using S50cDL22;
 using S50cPrint22;
-using S50cSys22;
 using S50cUtil22;
 using SageCoreUtil10;
 
@@ -125,12 +122,19 @@ namespace Sage50c.API.Sample.Controllers {
                 SetUserPermissions();
 
                 _bsoItemTransaction.EnsureOpenTill(_bsoItemTransaction.Transaction.Till.TillID);
+                
+                //_bsoItemTransaction.SaveDocument(false, false);
+                result = _bsoItemTransaction.SaveItemTransaction(false, false);
+                if (!result) {
+                    int WarningId = (int) _bsoItemTransaction.TransactionWarning;
+                    if (WarningId != 0) {
+                        string sMsg = APIEngine.gLng.GS((int)WarningId);
+                        throw new Exception(sMsg);
+                    }
 
-                _bsoItemTransaction.SaveDocument(false, false);
-
+                }
                 editState = EditState.Editing;
                 _document = null;
-                result = true;
             }
             return result;
         }
@@ -520,6 +524,8 @@ namespace Sage50c.API.Sample.Controllers {
                 }
             }
 
+            Detail.WeightUnitOfMeasure = item.WeightUnitOfMeasure;
+            Detail.WeightMeasure = item.WeightMeasure;
             Detail.Graduation = item.Graduation;
             Detail.ItemTax = item.ItemTax;
             Detail.ItemTax2 = item.ItemTax2;
@@ -583,9 +589,11 @@ namespace Sage50c.API.Sample.Controllers {
         }
 
         public void Calculate() {
+            _bsoItemTransaction.ReloadRetentionTax = false;
             _bsoItemTransaction.Calculate(true, true);
-        }
+            _bsoItemTransaction.ReloadRetentionTax = true;
 
+        }
         public void RecalculateInstallments() {
             if (_bsoItemTransaction.Transaction.Payment != null) {
                 if (_bsoItemTransaction.Transaction.Payment.PaymentID > 0) {
@@ -603,6 +611,10 @@ namespace Sage50c.API.Sample.Controllers {
 
             _bsoItemTransaction.Transaction.TenderLineItem.Add(tenderLine);
         }
+        public void ReloadRetentionTax(bool pValue) {
+            _bsoItemTransaction.ReloadRetentionTax = pValue;
+        }
+
 
         public void RequestTransactionAtDocCode()
         {
