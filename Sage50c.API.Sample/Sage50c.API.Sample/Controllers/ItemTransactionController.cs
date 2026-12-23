@@ -200,7 +200,7 @@ namespace Sage50c.API.Sample.Controllers {
 
                 log.AppendLine($"Setting AT WebService credentials. WsATUserID: {_bsoItemTransaction.WebServiceShipmentConfig.WsATUserID}. " +
                     $"WsATUserCode: {_bsoItemTransaction.WebServiceShipmentConfig.WsATUserCode}. " +
-                    $"WsATPassword: {_bsoItemTransaction.WebServiceShipmentConfig.WsATPassword}");
+                    "WsATPassword: *********");
                 atShipmentSubmission.SetAtWebServiceCredencials(
                     _bsoItemTransaction.WebServiceShipmentConfig.WsATUserID,
                     _bsoItemTransaction.WebServiceShipmentConfig.WsATUserCode,
