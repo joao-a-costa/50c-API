@@ -15,6 +15,10 @@
     <DefineConstants>TRACE;WPF</DefineConstants>
   </PropertyGroup>
 
+  <PropertyGroup Condition="'$(Configuration)'=='Release'">
+    <DefineConstants>TRACE;WPF</DefineConstants>
+  </PropertyGroup>
+
   <ItemGroup>
     <Compile Include="..\..\Sage50c.Common\APIEngine.cs" Link="50cAPI\APIEngine.cs" />
     <Compile Include="..\..\Sage50c.Common\APIEngineInitializer.cs" Link="50cAPI\APIEngineInitializer.cs" />
@@ -24,6 +28,10 @@
 
   <ItemGroup>
     <Folder Include="50cAPI\" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
   </ItemGroup>
 
   <ItemGroup>
@@ -114,6 +122,9 @@
     <Reference Include="S50cUtil22">
       <HintPath>..\..\Interops\S50cUtil22.dll</HintPath>
       <EmbedInteropTypes>false</EmbedInteropTypes>
+    </Reference>
+    <Reference Include="Sage50c.ShopConnection.JsonCOMSerialization">
+      <HintPath>..\..\dependencies\Sage50c.ShopConnection.JsonCOMSerialization.dll</HintPath>
     </Reference>
     <Reference Include="SageCEMV15">
       <HintPath>..\..\Interops\SageCEMV15.dll</HintPath>

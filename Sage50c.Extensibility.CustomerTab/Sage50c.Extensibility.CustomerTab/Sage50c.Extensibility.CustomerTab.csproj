@@ -72,6 +72,12 @@
       <HintPath>..\..\Interops\MSXML2.dll</HintPath>
       <EmbedInteropTypes>False</EmbedInteropTypes>
     </Reference>
+    <Reference Include="log4net, Version=2.0.12.0, Culture=neutral, PublicKeyToken=669e0ddf0bb1aa2a, processorArchitecture=MSIL">
+      <HintPath>..\packages\log4net.2.0.12\lib\net40\log4net.dll</HintPath>
+    </Reference>
+    <Reference Include="Newtonsoft.Json, Version=13.0.0.0, Culture=neutral, PublicKeyToken=30ad4fe6b2a6aeed, processorArchitecture=MSIL">
+      <HintPath>..\packages\Newtonsoft.Json.13.0.3\lib\net40\Newtonsoft.Json.dll</HintPath>
+    </Reference>
     <Reference Include="S50cAPI22">
       <HintPath>..\..\Interops\S50cAPI22.dll</HintPath>
       <EmbedInteropTypes>False</EmbedInteropTypes>
@@ -139,6 +145,9 @@
     <Reference Include="S50cUtil22">
       <HintPath>..\..\Interops\S50cUtil22.dll</HintPath>
       <EmbedInteropTypes>False</EmbedInteropTypes>
+    </Reference>
+    <Reference Include="Sage50c.ShopConnection.JsonCOMSerialization">
+      <HintPath>..\..\dependencies\Sage50c.ShopConnection.JsonCOMSerialization.dll</HintPath>
     </Reference>
     <Reference Include="SageCEMV15">
       <HintPath>..\..\Interops\SageCEMV15.dll</HintPath>
@@ -276,6 +285,9 @@
     <EmbeddedResource Include="Handlers\formSupplierTab.resx">
       <DependentUpon>FormSupplierTab.cs</DependentUpon>
     </EmbeddedResource>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="packages.config" />
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
 </Project>
