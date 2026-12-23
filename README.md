@@ -8,7 +8,7 @@ Samples, templates and extensibility projects for building on top of the **Sage 
 
 ## 🎯 Purpose
 
-This repository is a fork of the [Sage Portugal 50c-API](https://github.com/sage-portugal/50c-API). The original repository stopped responding to issues and pull requests, so this fork is actively maintained: it fixes outstanding problems and adds new samples and features based on real integration work.
+This repository is a fork of the [Sage Portugal 50c-API](https://github.com/sage-portugal/50c-API). It is kept in sync with Sage's repository and also fixes outstanding problems and adds new samples and features based on real integration work.
 
 ## ✨ Features
 
